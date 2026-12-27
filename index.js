@@ -168,8 +168,12 @@ let dernierMessage = "", finMessage = 0;
 function bulle(){
   if (message !== dernierMessage){
     dernierMessage = message; finMessage = Date.now() + 10000;
-    teteMessage = (teteMessage + 1 + hasard(DEGUISEMENTS.length - 1)) % DEGUISEMENTS.length;     // jamais deux fois la même
+    if (modeIcone() === "notif"){     // jamais deux fois la même
+      iconeMessage = teteMessage = (Math.max(0, deguisement()) + 1 + hasard(DEGUISEMENTS.length - 1)) % DEGUISEMENTS.length;
+      iconeDuJour();
+    }
   }
+  if (modeIcone() !== "notif") teteMessage = deguisement();
   return el("p",{role:"status",className:"toast",onclick:fermerBulle}, mascotte("joie","petite",teteMessage), el("span",{textContent:message}));
 }
 let teteMessage = 0;
@@ -214,7 +218,16 @@ const DEGUISEMENTS = [
   '<path d="M17 56L82 80" '+N+'/><ellipse cx="61" cy="73" rx="10" ry="9" fill="#14090f"/>',                              // pirate
   '<circle cx="50" cy="79" r="7" fill="#e01e37"/><circle cx="48" cy="76.500" r="2" fill="#fff" opacity=".7"/>'            // nez de clown
 ];
-const deguisement = () => E.jour % DEGUISEMENTS.length;
+// Choix de l'icône : "notif" (au hasard à chaque message, au départ), "5h", "jour", "defaut" (flamme simple) ou un numéro.
+const modeIcone = () => E.reglages.icone || "notif";
+let iconeMessage = null;
+function deguisement(){
+  const m = modeIcone(), n = DEGUISEMENTS.length;
+  if (m === "defaut") return -1;
+  if (/^\d+$/.test(m)) return Number(m) % n;
+  if (m === "5h") return (Math.floor(Date.now() / 18e6) * 7 + 3) % n;
+  return m === "notif" && iconeMessage !== null ? iconeMessage : E.jour % n;
+}
 function mascotte(humeur, classe="", habit=deguisement()){
   const d = el("div",{className:"mascotte " + classe});
   d.setAttribute("aria-hidden","true");
@@ -224,7 +237,7 @@ function mascotte(humeur, classe="", habit=deguisement()){
     + '<path d="M51 41c5 12 24 18 24 37 0 16-11 25-25 25S25 94 25 78c0-16 19-20 26-37z" fill="#ffc861"/>'
     + '<circle cx="32" cy="82" r="4.5" fill="#f2643d" opacity=".55"/><circle cx="68" cy="82" r="4.5" fill="#f2643d" opacity=".55"/>'
     + '<g fill="#3b2130" stroke-linecap="round" stroke-linejoin="round">'
-    + VISAGES[humeur].replaceAll('class="t"', 'fill="none" stroke="#3b2130" stroke-width="3.5"') + '</g>' + DEGUISEMENTS[habit] + '</g></svg>';
+    + VISAGES[humeur].replaceAll('class="t"', 'fill="none" stroke="#3b2130" stroke-width="3.5"') + '</g>' + (DEGUISEMENTS[habit] || "") + '</g></svg>';
   return d;
 }
 
@@ -1083,6 +1096,21 @@ function iconeDuJour(){
   let lien = document.querySelector('link[rel="icon"]');
   if (!lien) document.head.append(lien = el("link",{rel:"icon"}));
   lien.type = "image/svg+xml"; lien.href = "data:image/svg+xml," + encodeURIComponent(svg);
+  // Icône proposée au moment de l'ajout à l'écran d'accueil (images fournies par le site).
+  const accueil = document.querySelector('link[rel="apple-touch-icon"]');
+  if (accueil) accueil.href = icone < 0 ? "icone-192.png" : `icone-h${icone}.png`;
+}
+setInterval(() => iconeDuJour(), 60000);
+function choixIcone(){
+  const m = modeIcone();
+  const choisir = v => () => { E.reglages.icone = v; iconeMessage = null; };
+  const bouton_ = (v, contenu, nom) => { const b = bouton("", choisir(v), m === v ? "p" : ""); b.append(contenu); b.setAttribute("aria-pressed", m === v); if (nom) b.setAttribute("aria-label", nom); b.dataset.icone = v; return b; };
+  return [el("h3",{textContent:"Icône"}),
+    ...[["notif","Au hasard, change à chaque message"],["5h","Au hasard, change toutes les 5 heures"],["jour","Au hasard, change chaque jour"],["defaut","Par défaut : la flamme simple"]]
+      .map(([v,t]) => bouton_(v, el("span",{textContent:t}))),
+    note("Ou choisissez-en une :"),
+    el("div",{className:"icones"}, ...DEGUISEMENTS.map((_, i) => bouton_(String(i), mascotte("joie","petite",i), `Icône ${i + 1}`))),
+    note("Sur l’écran d’accueil, l’icône reste celle choisie au moment de l’installation : le téléphone ne permet pas de la changer ensuite.")];
 }
 function appliquer(){
   iconeDuJour();
@@ -1105,6 +1133,7 @@ function reglage(cle, titre, options){
 function pageAffichage(){
   return carte(el("h2",{textContent:"Affichage"}),
     ...choixStyle(),
+    ...choixIcone(),
     ...reglage("theme","Luminosité",[["auto","Automatique"],["light","Clair"],["dark","Sombre"]]),
     ...reglage("taille","Taille du texte",[["100","Normale"],["115","Grande"],["130","Très grande"]]),
     ...reglage("animations","Animations des jeux",[["oui","Activées"],["non","Désactivées"]]));
@@ -1340,7 +1369,7 @@ if (AVEC_COMPTES){
   const texteLocal = () => JSON.stringify(contenuDe(E));
   const doc = (collection, id) => base.collection(collection).doc(id);
   const delai = (p, ms = 15000) => Promise.race([p, new Promise((_, non) => setTimeout(() => non(new Error("delai")), ms))]);
-  const vierge = () => { const {theme, style, couleurs, taille, animations, guide} = E.reglages; return {...neuf(), reglages:{theme, style, couleurs, taille, animations, guide}, jour:E.jour, minute:E.minute}; };
+  const vierge = () => { const {theme, style, couleurs, taille, animations, guide, icone} = E.reglages; return {...neuf(), reglages:{theme, style, couleurs, taille, animations, guide, icone}, jour:E.jour, minute:E.minute}; };
   const installer = (contenu, qui) => { E = {...vierge(), ...contenu, jour:E.jour, minute:E.minute, qui}; if (!qui) delete E.qui; migrer(); reglerCles(); };
   let dernier = sync.envoyer ? "" : texteLocal();      // dernier contenu identique à la version en ligne
 

@@ -128,3 +128,5 @@ html.fige *{animation:none!important;transition:none!important}
 @keyframes retourne{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
 @media (max-width:360px){.mascotte{width:76px;height:84px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.icones{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.icones button{padding:4px}
