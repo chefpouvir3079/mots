@@ -380,7 +380,7 @@ function actualiser(){            // abandons et relances automatiques
     // Chaque journée écoulée est examinée une seule fois.
     for (let d = s.controle; d < E.jour && !s.perdue; d++){
       const jourSerie = d - s.debut + 1;
-      if (present(s, d) || jourSerie === 51 || jourSerie === 52) continue;   // présent, ou pause
+      if (s.aDecouvrir || present(s, d) || jourSerie === 51 || jourSerie === 52) continue;   // présent, ou pause
       s.absences.push(d);
       if (s.absences.length >= MAX_ABSENCES) s.perdue = true;
     }
@@ -401,6 +401,7 @@ function actualiser(){            // abandons et relances automatiques
     if (u.hab.absences.length && E.jour - u.hab.absences[0] >= PERIODE) u.hab.absences = [];
     const derniere = hebdos().pop();
     if (derniere.debut >= E.jour) continue;
+    if (derniere.aDecouvrir && derniere.impose) continue;       // les mots imposés attendent d'être découverts
     if (derniere.aDecouvrir) E.series = E.series.filter(x => x !== derniere);   // jamais ouverte
     if (u.relance) nouvelleSerie(u.id, "hebdo", derniere.mots.length, true);
   }
@@ -1794,7 +1795,7 @@ if (AVEC_COMPTES){
   const CHEFS = ["admin","superadmin","createur"], HAUTS = ["superadmin","createur"];
   const NOMS_ROLES = {utilisateur:"Utilisateur", analyste:"Analyste", admin:"Administrateur", superadmin:"Super administrateur", createur:"Créateur"};
   const GENRES = {constante:"Série continue", hebdo:"Série hebdomadaire"};
-  const ACTIONS = {duree:"jour réglé", raz:"série réinitialisée", sup:"série supprimée", fermer:"compte clôturé", rouvrir:"compte rouvert", role:"rôle changé", cree:"compte créé"};
+  const ACTIONS = {duree:"jour réglé", raz:"série réinitialisée", sup:"série supprimée", fermer:"compte clôturé", rouvrir:"compte rouvert", role:"rôle changé", cree:"compte créé", mots:"mots imposés"};
   let lien = null, ecoutes = [], suivies = null, comptes = null, traces = null, partageEnvoye = "", ordresEnCours = false;
   const dire = t => { message = t; rendre(); };
   const saisir = (id, titre, props={}) => [el("label",{htmlFor:id, textContent:titre}), retenir(el("input",{id, ...props}), id)];
@@ -1828,7 +1829,15 @@ if (AVEC_COMPTES){
   }
 
   // ----- Ordres d'un responsable, appliqués par l'appareil de la personne visée -----
+  const lireMots = l => (Array.isArray(l) ? l : []).filter(m => typeof m === "string").map(m => m.trim().slice(0,30)).filter(Boolean);
   function executer(o, id){
+    if (o.action === "mots"){
+      const mots = lireMots(o.mots).slice(0,10), cle = "o-" + id;
+      if (!mots.length || E.series.some(x => x.cle === cle) || E.supprimees?.includes(cle)) return true;
+      if (enCoursDe(o.genre)) return false;        // l'ordre attend que la série en cours soit finie
+      Object.assign(nouvelleSerie(E.moi, o.genre, mots.length, true), {mots, cle, impose:true});
+      return true;
+    }
     const s = [...E.series].reverse().find(x => x.type === o.genre);
     if (!s) return;
     const avant = cleDe(s), apres = avant + "-" + id;
@@ -1845,11 +1854,12 @@ if (AVEC_COMPTES){
   async function appliquerOrdres(){
     if (!pret || ordresEnCours || !Compte.ordres?.length) return;
     ordresEnCours = true;
-    const faits = [...Compte.ordres];
-    faits.forEach(d => executer(d.data(), d.id));
-    message = "Un responsable a modifié l’une de vos séries.";
-    rendre();
-    if (await envoyer()){ Compte.ordres = []; await Promise.all(faits.map(d => d.ref.delete().catch(() => {}))); }
+    const faits = Compte.ordres.filter(d => executer(d.data(), d.id) !== false);
+    if (faits.length){
+      message = "Un responsable a modifié l’une de vos séries.";
+      rendre();
+      if (await envoyer()){ Compte.ordres = Compte.ordres.filter(d => !faits.includes(d)); await Promise.all(faits.map(d => d.ref.delete().catch(() => {}))); }
+    }
     ordresEnCours = false;
   }
 
@@ -1970,11 +1980,14 @@ if (AVEC_COMPTES){
       lot.update(doc("users", uid), action === "role" ? {role:valeur("g-role")} : {ferme:action === "fermer"});
     const jour = action === "duree" ? Number(valeur("g-jour")) : 0;
     if (action === "duree" && !(Number.isInteger(jour) && jour >= 1 && jour <= 365)) return dire("Entrez un jour entre 1 et 365.");
+    const mots = action === "mots" ? lireMots(valeur("g-mots").split(/[,;\n]/)) : [];
+    if (action === "mots" && (!mots.length || mots.length > 10)) return dire("Écrivez de 1 à 10 mots, séparés par des virgules.");
     const id = trace(lot, numero, action, genre, jour);
+    if (action === "mots"){ lot.set(doc("ordres", id), {cible:uid, action, genre, jour, mots}); delete brouillon["g-mots"]; }
     if (["duree","raz","sup"].includes(action)) lot.set(doc("ordres", id), {cible:uid, action, genre, jour});
     try { await lot.commit(); } catch { return dire("Action refusée."); }
     comptes = traces = null;
-    dire(["duree","raz","sup"].includes(action) ? "Ordre envoyé. Il s’appliquera à la prochaine ouverture du compte." : "C’est fait.");
+    dire(["duree","raz","sup","mots"].includes(action) ? "Ordre envoyé. Il s’appliquera à la prochaine ouverture du compte." : "C’est fait.");
   }
   async function chargerListes(){
     const [u, t] = await Promise.all([base.collection("users").limit(200).get(), base.collection("traces").orderBy("le","desc").limit(50).get()]);
@@ -1994,7 +2007,10 @@ if (AVEC_COMPTES){
       c.append(l4, role, bouton("Donner ce rôle", tenter(() => agir("role"))),
         ...confirmer("g-fermer", "Clôturer ce compte", tenter(() => agir("fermer"))), bouton("Rouvrir ce compte", tenter(() => agir("rouvrir"))));
     }
-    if (Compte.role === "createur") c.append(reglageCode());
+    if (Compte.role === "createur"){
+      const [lm, mots] = saisir("g-mots", "Mots imposés (1 à 10, séparés par des virgules)", {type:"text", autocomplete:"off", maxLength:320});
+      c.append(lm, mots, bouton("Imposer ces mots", tenter(() => agir("mots"))), note("Si la personne a déjà une série de ce type, les mots attendent qu’elle soit finie."), reglageCode());
+    }
     const blocs = Compte.role === "createur" ? [c, ouvrirCompte()] : [c];
     if (haut){
       if (!comptes){ chargerListes().catch(() => { comptes = []; traces = []; dire("Chargement impossible. Vérifiez votre connexion."); }); blocs.push(note("Chargement…")); }
