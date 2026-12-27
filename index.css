@@ -1,0 +1,130 @@
+/* Une colonne : accueil avec la petite flamme, suivi, séries en cours, puis nouvelle série */
+:root{--fond:#fff0ea;--haut:#f7d8ca;--fiche:#ffffff;--encre:#321b10;--discret:#674f45;--accent:#af2b59;--sur:#ffffff;--trait:#e7d0c7;--miel:#feb43a;--creux:#f7e3da;--juste:#1c6b3c;--faux:#a8211a;
+--rc:24px;--rb:16px;--rp:14px;--ep:2px;--texte:"Nunito Variable",Nunito,ui-rounded,system-ui,sans-serif;--titre:var(--texte);--ombre:0 2px 0 var(--trait),0 14px 28px -18px #0007;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fond:#1e120c;--haut:#2d180f;--fiche:#312119;--encre:#fbebe4;--discret:#cfb8af;--accent:#ffa2b7;--sur:#2d0f17;--trait:#654c41;--miel:#febd5b;--creux:#443027;--juste:#7fe3a4;--faux:#ffa8a1;color-scheme:dark}}
+@font-face{font-family:"Nunito Variable";font-weight:200 1000;font-display:swap;src:url(nunito.woff2) format("woff2")}
+@font-face{font-family:"Patrick Hand";font-display:swap;src:url(patrick-hand.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-weight:400 700;font-display:swap;src:url(pixelify.woff2) format("woff2");unicode-range:U+20-2F,U+3A-24F,U+2000-206F} /* sans les chiffres : illisibles en pixels */
+@font-face{font-family:"Bangers";font-display:swap;src:url(bangers.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(var(--haut),transparent 340px) no-repeat var(--fond);color:var(--encre);font:1.0625rem/1.5 var(--texte)}
+main{max-width:480px;margin:0 auto;padding:16px 16px 96px;display:flex;flex-direction:column;gap:16px}
+h1,h2{font-family:var(--titre)}
+h1{font-size:1.7rem;font-weight:900;margin:0}h2{font-size:1.25rem;font-weight:800;line-height:1.25;margin:0}
+p{margin:0}.d{color:var(--discret);font-size:.95rem}
+.pile{display:flex;flex-direction:column;gap:10px}
+.carte a{color:var(--accent);font-weight:700}
+#pied{max-width:480px;margin:-64px auto 0;padding:0 16px 96px;display:flex;flex-direction:column;gap:8px;text-align:center}
+#pied a{color:var(--accent)}
+.accord{display:flex;gap:10px;align-items:flex-start}
+.accord input{width:24px;min-height:24px;flex:none}
+.barre{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.carte{background:var(--fiche);border-radius:var(--rc);padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--ombre)}
+.ligne{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,textarea{font:inherit;border-radius:var(--rb);border:var(--ep) solid var(--trait);background:var(--fiche);color:var(--encre);padding:8px 14px;min-width:0}
+button,select,input{min-height:48px}
+input,textarea{width:100%}select{max-width:100%}
+button{cursor:pointer;font-weight:700}
+button.p{background:var(--accent);border-color:var(--accent);color:var(--sur);font-weight:800}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--encre);outline-offset:2px}
+.bienvenue{flex-direction:row;align-items:center;gap:16px;background:none;box-shadow:none;padding:4px 4px 0}
+.bienvenue>div:last-child{flex:1;min-width:0}
+.mascotte{flex:none;width:96px;height:106px}.mascotte svg{display:block;width:100%;height:100%;overflow:visible}
+.mascotte.petite{width:52px;height:58px}
+.mascotte .corps{transform-origin:50% 100%;animation:danse 2.6s ease-in-out infinite}
+.compteur{display:flex;align-items:center;justify-content:center;min-width:3ch;font-size:1.25rem;font-weight:800}
+.choix{width:100%;min-height:64px;border-color:var(--accent);text-align:start;display:flex;flex-direction:column;justify-content:center;gap:0}
+.choix strong{font-weight:800}.choix small{color:var(--discret);font-size:.9rem;font-weight:500}
+.mots{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;counter-reset:mot}
+.mots li{counter-increment:mot;background:var(--creux);border-radius:var(--rp);padding:8px 14px;font-size:1.25rem;font-weight:800;overflow-wrap:anywhere}
+.mots li::before{content:counter(mot);display:inline-block;min-width:1.6em;color:var(--accent)}
+.decompte{font-weight:800;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.compte{display:flex;flex-direction:column;gap:6px;border-top:2px solid var(--trait);padding-top:8px;overflow-wrap:anywhere}
+.numero{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.jauge{border:3px solid var(--miel)}
+.flamme{display:flex;align-items:center;gap:10px;font-size:1.15rem}
+.flamme span{font-size:2rem;font-weight:900;font-variant-numeric:tabular-nums}
+progress{appearance:none;width:100%;height:14px;border:0;border-radius:99px;background:var(--creux);overflow:hidden}
+progress::-webkit-progress-bar{background:var(--creux)}
+progress::-webkit-progress-value{background:var(--accent);border-radius:99px}
+progress::-moz-progress-bar{background:var(--accent);border-radius:99px}
+.jauge progress{height:22px}
+.jauge progress::-webkit-progress-value{background:var(--miel)}.jauge progress::-moz-progress-bar{background:var(--miel)}
+.puce{border-radius:var(--rp);padding:8px 14px;color:#fff;font-weight:700;overflow-wrap:anywhere}
+.vert{background:#1c7440}.orange{background:#ffb547;color:#3b2130}.rouge{background:#b3261e}
+.juste,.faux{font-weight:800}.juste{color:var(--juste)}.faux{color:var(--faux)}
+.jeu{border:3px solid var(--accent)}.jeu [role=status]{min-height:1.5em;text-align:center}
+.grille{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grille.trois{grid-template-columns:repeat(3,minmax(0,1fr))}.grille.deux{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grille button{padding:4px;min-height:68px;font-size:.9rem;overflow-wrap:anywhere;hyphens:auto}
+.galerie button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:84px}.galerie small{color:var(--discret);font-weight:500}
+.jeu .tuile{background:var(--accent);color:var(--sur);border:0;box-shadow:inset 0 -4px 0 #0003;transition:transform .15s}
+.jeu .tuile:active{transform:scale(.94)}
+.jeu .retournee{background:#ffb547;color:#3b2130;animation:retourne .3s}
+.jeu .ok{background:#1c7440;animation:pop .4s}
+.jeu .tuile:disabled:not(.ok){opacity:.35}
+.grand{width:100%;font-size:1.1rem}
+.grandmot{font-size:1.5rem;font-weight:800;text-align:center;overflow-wrap:anywhere}
+.entre{animation:pop .4s}
+.bravo{font-size:1.2rem;font-weight:800;text-align:center;animation:pop .6s}
+.toast{position:fixed;z-index:5;inset:auto 16px max(16px,env(safe-area-inset-bottom));max-width:448px;margin:0 auto;background:var(--encre);color:var(--fond);border-radius:var(--rb);padding:12px 18px;font-weight:700;text-align:center;box-shadow:0 10px 30px -10px #0008}
+summary{cursor:pointer;min-height:32px;font-weight:700}
+.apercus button{min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;line-height:1.15}
+.apercus button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.apercus i{display:flex;border-radius:99px;overflow:hidden;border:1px solid var(--discret)}.apercus b{width:18px;height:18px}
+.apercus [data-style=chaleur]{font-family:"Nunito Variable",ui-rounded,sans-serif;border-radius:18px}
+.apercus [data-style=cahier]{font-family:"Patrick Hand",cursive;font-size:1.15rem;border-radius:255px 14px 225px 14px/14px 225px 14px 255px}
+.apercus [data-style=arcade]{font-family:"Pixelify Sans",monospace;border-radius:0;font-size:1.05rem}
+.apercus [data-style=bd]{font-family:Bangers,fantasy;font-weight:400;letter-spacing:.04em;font-size:1.1rem;border-radius:10px;border-width:3px;border-color:var(--encre)}
+.apercus [data-style=sobre]{font-family:system-ui,sans-serif;font-weight:500;border-radius:10px;border-width:1px}
+/* Cahier : grands carreaux d'écolier, marge rouge et traits à la plume */
+:root[data-style=cahier]{--rc:3px;--rb:255px 14px 225px 14px/14px 225px 14px 255px;--rp:2px;--texte:"Patrick Hand","Segoe Print","Bradley Hand",cursive;--ombre:0 1px 3px #0003}
+[data-style=cahier] body{font-size:1.2rem;background:repeating-linear-gradient(transparent 0 31px,var(--trait) 31px 32px),repeating-linear-gradient(90deg,transparent 0 31px,var(--trait) 31px 32px),var(--fond)}
+[data-style=cahier] .carte:not(.bienvenue){background:linear-gradient(90deg,transparent 15px,#e0607a 15px 16.5px,transparent 16.5px),var(--fiche);padding-left:30px}
+[data-style=cahier] h2{color:var(--accent);font-size:1.5rem}[data-style=cahier] .d,[data-style=cahier] .choix small{font-size:1.08rem}
+[data-style=cahier] .mots li{background:none;border-bottom:2px solid var(--trait);font-size:1.5rem;padding:4px 6px}
+[data-style=cahier] :is(button:not(.p),input,select,textarea){border-color:var(--discret)}
+/* Arcade : tout est carré, coins de pixels et boutons qui s'enfoncent */
+:root[data-style=arcade]{--rc:0;--rb:0;--rp:0;--ep:3px;--texte:ui-monospace,"Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;--titre:"Pixelify Sans",ui-monospace,Menlo,Consolas,monospace;--ombre:0 -4px 0 var(--encre),0 4px 0 var(--encre),-4px 0 0 var(--encre),4px 0 0 var(--encre)}
+[data-style=arcade] body{font-size:1rem}[data-style=arcade] button{font-family:var(--titre);font-size:1.1rem}[data-style=arcade] h2{font-size:1.45rem;font-weight:700}[data-style=arcade] .choix small{font-family:var(--texte)}[data-style=arcade] main{padding-inline:20px;gap:24px}
+[data-style=arcade] .carte:is(.jauge,.jeu){border:0}[data-style=arcade] h1{font-size:2.1rem;font-weight:700}
+[data-style=arcade] button{border-color:var(--encre);box-shadow:inset 0 -5px 0 var(--creux)}[data-style=arcade] :is(input,select){border-color:var(--encre)}
+[data-style=arcade] :is(button.p,.jeu .tuile){box-shadow:inset 0 -5px 0 #0004}
+[data-style=arcade] button:active{transform:translateY(3px);box-shadow:none}
+[data-style=arcade] progress{border-radius:0;height:18px;border:3px solid var(--encre)}[data-style=arcade] .jauge progress{height:28px}
+[data-style=arcade] progress::-webkit-progress-value{border-radius:0;background:repeating-linear-gradient(90deg,var(--accent) 0 10px,transparent 10px 13px)}
+[data-style=arcade] progress::-moz-progress-bar{border-radius:0;background:repeating-linear-gradient(90deg,var(--accent) 0 10px,transparent 10px 13px)}
+[data-style=arcade] .mascotte .corps{animation-timing-function:steps(2)}
+/* Bande dessinée : contours à l'encre, trame de points, la flamme parle dans une bulle */
+:root[data-style=bd]{--rc:12px;--rb:10px;--rp:8px;--ep:3px;--titre:Bangers,Impact,fantasy;--ombre:5px 5px 0 var(--cerne);--cerne:var(--encre)}
+[data-style=bd] body{background:radial-gradient(var(--haut) 27%,transparent 29%) 0 0/16px 16px,var(--fond)}
+[data-style=bd] :is(h1,h2){font-weight:400;letter-spacing:.035em}[data-style=bd] h1{font-size:2.3rem}[data-style=bd] h2{font-size:1.6rem}
+[data-style=bd] :is(.carte:not(.bienvenue),button,input,select,textarea){border:3px solid var(--cerne)}
+[data-style=bd] .jeu .tuile{border:3px solid var(--cerne)}
+[data-style=bd] progress{height:18px;background:var(--fiche);border:3px solid var(--cerne)}[data-style=bd] .jauge progress{height:26px}
+[data-style=bd] .jauge progress::-webkit-progress-bar{background:var(--fiche)}[data-style=bd] .jauge progress::-webkit-progress-value{background:var(--accent)}[data-style=bd] .jauge progress::-moz-progress-bar{background:var(--accent)}
+[data-style=bd] .bienvenue{padding:4px 5px 0 0}
+[data-style=bd] .bienvenue>div:last-child{position:relative;background:var(--fiche);border:3px solid var(--cerne);border-radius:22px;padding:12px 16px;box-shadow:var(--ombre)}
+[data-style=bd] .bienvenue>div:last-child::before{content:"";position:absolute;left:-13px;top:calc(50% - 10px);width:20px;height:20px;background:var(--fiche);border:solid var(--cerne);border-width:0 0 3px 3px;transform:rotate(45deg) skew(12deg,12deg)}
+/* Sobre : plus de boîtes, seulement des lignes et de l'espace */
+:root[data-style=sobre]{--rc:0;--rb:10px;--rp:6px;--ep:1px;--texte:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--ombre:none}
+[data-style=sobre] body{background:var(--fond)}[data-style=sobre] main{gap:0}
+[data-style=sobre] .carte{background:none;padding:22px 0;border:0;border-top:1px solid var(--trait)}[data-style=sobre] .bienvenue{border:0}
+[data-style=sobre] :is(h1,h2){font-weight:650;letter-spacing:-.01em}[data-style=sobre] :is(button,button.p,.choix strong,.d){font-weight:500}
+[data-style=sobre] .choix{border-color:var(--trait)}[data-style=sobre] :is(progress,.jauge progress){height:6px}[data-style=sobre] .mascotte{width:64px;height:70px}
+.toast{display:flex;align-items:center;gap:10px;text-align:start}.toast .mascotte{width:40px;height:44px}
+.points{font-weight:900;font-variant-numeric:tabular-nums;text-align:center}
+.gain{font-size:2.4rem;color:var(--accent);line-height:1.1;animation:pop .6s}
+.total{font-size:1.9rem;line-height:1.2}
+.joueuse{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:16px;position:relative;z-index:2}
+.joueuse.prise{cursor:grabbing;z-index:6}
+.secret .grille button{min-height:76px;display:flex;align-items:center;justify-content:center}
+.record{text-align:center;font-weight:700;color:var(--discret)}
+html.fige *{animation:none!important;transition:none!important}
+@keyframes danse{50%{transform:scaleY(1.05) rotate(1.5deg)}}
+@keyframes pop{0%{transform:scale(.7)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes retourne{from{transform:rotateY(90deg)}to{transform:rotateY(0)}}
+@media (max-width:360px){.mascotte{width:76px;height:84px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -1,0 +1,4 @@
+@font-face{font-family:"Nunito Variable";font-weight:200 1000;font-display:swap;src:url(nunito.woff2) format("woff2")}
+body{max-width:640px;margin:0 auto;padding:16px 16px 64px;background:#fff3ec;color:#3b2130;font:1.0625rem/1.6 "Nunito Variable",Nunito,system-ui,sans-serif}
+h1{font-size:1.6rem;font-weight:900;line-height:1.2}h2{font-size:1.2rem;margin-top:1.5em}a{color:#b8325a}li{margin:.4em 0}
+@media (prefers-color-scheme:dark){body{background:#21141c;color:#ffeef0}a{color:#ff9db5}}

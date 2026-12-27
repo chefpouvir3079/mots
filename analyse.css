@@ -1,0 +1,14 @@
+@font-face{font-family:"Nunito Variable";font-weight:200 1000;font-display:swap;src:url(nunito.woff2) format("woff2")}
+:root{--fond:#fff3ec;--fiche:#fff;--encre:#3b2130;--discret:#765967;--accent:#b8325a;--sur:#fff;--trait:#f0d5c8;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--fond:#21141c;--fiche:#30202a;--encre:#ffeef0;--discret:#d0b3be;--accent:#ff9db5;--sur:#40101f;--trait:#553a47;color-scheme:dark}}
+*{box-sizing:border-box}
+body{max-width:820px;margin:0 auto;padding:16px 16px 48px;background:var(--fond);color:var(--encre);font:1.0625rem/1.5 "Nunito Variable",Nunito,system-ui,sans-serif}
+h1{font-weight:900}h2{font-size:1.2rem;margin:1.2em 0 .4em}
+input,button,select{font:inherit;min-height:48px;padding:6px 14px;margin:4px 0;max-width:100%;border-radius:16px;border:2px solid var(--trait);background:var(--fiche);color:inherit}
+label{display:block}button{cursor:pointer;font-weight:700}button[aria-pressed=true],form button{background:var(--accent);border-color:var(--accent);color:var(--sur)}
+:focus-visible{outline:3px solid #ffb547;outline-offset:2px}
+.t{overflow-x:auto;background:var(--fiche);border-radius:18px;padding:8px}
+table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid var(--trait);padding:8px;text-align:left}
+article{background:var(--fiche);border-radius:20px;padding:14px;margin:12px 0}article p{margin:0;color:var(--discret)}
+blockquote{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:700}
+a{color:var(--accent)}[hidden]{display:none!important}
