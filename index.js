@@ -536,7 +536,7 @@ function ecranSerie(s, inspection = false){
   }
   if (role === "user" && s.aDecouvrir){
     c.append(bouton("Découvrir les mots (30 s)", () => {
-      Object.assign(s, {aDecouvrir:false, debut:E.jour, dernier:E.jour, creee:E.minute, jours:{}}); montrer(s.id); }, "p"));
+      Object.assign(s, {aDecouvrir:false, debut:E.jour - (s.depart || 1) + 1, dernier:E.jour, creee:E.minute, jours:{}}); montrer(s.id); }, "p"));
     return c;
   }
   if (role === "user" && examenDu(s)){ c.append(formulaire(s, "examen")); return c; }
@@ -1730,6 +1730,7 @@ if (AVEC_COMPTES){
     if (Compte.session){
       return el("div",{className:"pile"}, carte(el("h2",{textContent:"Compte en ligne"}), brut(el("strong",{textContent:Compte.session.email})),
         note(Compte.etat || (sync.envoyer || !pret ? "Synchronisation en cours…" : "Vos séries sont synchronisées entre vos appareils.")),
+        ...(Compte.numero ? [note(`Votre rôle : ${NOMS_ROLES[Compte.role]}`)] : []),
         ...(Compte.numero ? [note("Numéro de compte en ligne"), el("strong",{className:"numero", textContent:Compte.numero})] : []),
         bouton(E.reglages.stats === "non" ? "Statistiques sans nom : désactivées" : "Statistiques sans nom : activées",
           () => Object.assign(E.reglages, {stats:E.reglages.stats === "non" ? "oui" : "non", statsLe:Date.now()})),
@@ -1834,8 +1835,11 @@ if (AVEC_COMPTES){
     if (o.action === "mots"){
       const mots = lireMots(o.mots).slice(0,10), cle = "o-" + id;
       if (!mots.length || E.series.some(x => x.cle === cle) || E.supprimees?.includes(cle)) return true;
-      if (enCoursDe(o.genre)) return false;        // l'ordre attend que la série en cours soit finie
-      Object.assign(nouvelleSerie(E.moi, o.genre, mots.length, true), {mots, cle, impose:true});
+      const enCours = E.series.filter(x => x.uid === E.moi && x.type === o.genre && !terminee(x));
+      if (enCours.length && !o.remplacer) return false;        // l'ordre attend que la série en cours soit finie
+      E.supprimees = [...(E.supprimees || []), ...enCours.map(cleDe)];
+      E.series = E.series.filter(x => !enCours.includes(x));
+      Object.assign(nouvelleSerie(E.moi, o.genre, mots.length, true), {mots, cle, impose:true, depart:o.genre === "constante" ? o.depart || 1 : 1});
       return true;
     }
     const s = [...E.series].reverse().find(x => x.type === o.genre);
@@ -1982,8 +1986,10 @@ if (AVEC_COMPTES){
     if (action === "duree" && !(Number.isInteger(jour) && jour >= 1 && jour <= 365)) return dire("Entrez un jour entre 1 et 365.");
     const mots = action === "mots" ? lireMots(valeur("g-mots").split(/[,;\n]/)) : [];
     if (action === "mots" && (!mots.length || mots.length > 10)) return dire("Écrivez de 1 à 10 mots, séparés par des virgules.");
+    const depart = Number(valeur("g-depart") || 1), remplacer = !!document.getElementById("g-remplacer")?.checked;
+    if (action === "mots" && !(Number.isInteger(depart) && depart >= 1 && depart <= 50)) return dire("Entrez un jour entre 1 et 50.");
     const id = trace(lot, numero, action, genre, jour);
-    if (action === "mots"){ lot.set(doc("ordres", id), {cible:uid, action, genre, jour, mots}); delete brouillon["g-mots"]; }
+    if (action === "mots"){ lot.set(doc("ordres", id), {cible:uid, action, genre, jour, mots, remplacer, depart}); delete brouillon["g-mots"]; delete brouillon["g-depart"]; }
     if (["duree","raz","sup"].includes(action)) lot.set(doc("ordres", id), {cible:uid, action, genre, jour});
     try { await lot.commit(); } catch { return dire("Action refusée."); }
     comptes = traces = null;
@@ -2009,7 +2015,10 @@ if (AVEC_COMPTES){
     }
     if (Compte.role === "createur"){
       const [lm, mots] = saisir("g-mots", "Mots imposés (1 à 10, séparés par des virgules)", {type:"text", autocomplete:"off", maxLength:320});
-      c.append(lm, mots, bouton("Imposer ces mots", tenter(() => agir("mots"))), note("Si la personne a déjà une série de ce type, les mots attendent qu’elle soit finie."), reglageCode());
+      const [ld, depart] = saisir("g-depart", "Commencer au jour (série continue, facultatif)", {type:"number", min:1, max:50});
+      c.append(lm, mots, ld, depart,
+        el("div",{className:"accord"}, retenir(el("input",{id:"g-remplacer", type:"checkbox"}), "g-remplacer"), el("label",{htmlFor:"g-remplacer", textContent:"Remplacer la série en cours (elle sera effacée)"})),
+        bouton("Imposer ces mots", tenter(() => agir("mots")), "p"), note("Sans cette case, les mots attendent la fin de la série en cours."), reglageCode());
     }
     const blocs = Compte.role === "createur" ? [c, ouvrirCompte()] : [c];
     if (haut){

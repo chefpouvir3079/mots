@@ -93,6 +93,7 @@ else {
       // Le fondateur (adresse inscrite dans les règles) devient créateur à sa première visite ; refusé à tous les autres.
       if (role && !DROITS.includes(role)) try { await profil.update({role:"createur"}); role = "createur"; } catch (e){ if (!refus(e)) throw e; }
       if (!DROITS.includes(role)){ $("message").textContent = role ? "Accès réservé aux analystes." : "Connectez-vous d’abord une fois dans l’application."; return; }
+      if (role === "createur" && !$("role").querySelector("[value=superadmin]")) $("role").add(new Option("Super administrateur", "superadmin"));
       supprimeur = role !== "analyste";
       const stats = base.collection("stats").doc("groupees");
       if (supprimeur){
