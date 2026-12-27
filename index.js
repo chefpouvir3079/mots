@@ -1133,10 +1133,7 @@ function pageCompte(){
       E = d; migrer(); localStorage.setItem(CLE, JSON.stringify(E)); if (AVEC_COMPTES) Compte.restaurer(); location.reload();
     } catch { message = "Ce fichier n’est pas une sauvegarde valide."; rendre(); }
   }});
-  c.append(bouton("Sauvegarder mes données", () => {
-      const a = el("a",{href:URL.createObjectURL(new Blob([JSON.stringify({...E, qui:undefined})],{type:"application/json"})), download:`mots-sauvegarde-${new Date().toISOString().slice(0,10)}.json`});
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    }),
+  c.append(bouton("Sauvegarder mes données", sauvegarder),
     el("label",{htmlFor:"restaurer", textContent:"Restaurer une sauvegarde (remplace les données actuelles)"}), fichier);
   return c;
 }
@@ -1236,7 +1233,7 @@ function rendre(){
   else if (page === "outils") blocs.push(pageOutils());
   else if (E.role === "user"){
     const enCours = mesSeries().filter(x => !terminee(x) || resultat?.sid === x.id || (x.type === "constante" && !x.rangee && !x.avis));
-    blocs.push(AVEC_COMPTES ? Compte.demande() : null, bienvenue(), carteInstaller(), E.reglages.guide ? null : guide(), jauge(), secret ? zoneSecret : null, ...enCours.map(x => ecranSerie(x)), enPause() ? zoneJeu : null, creation());
+    blocs.push(AVEC_COMPTES ? Compte.demande() : null, bienvenue(), carteInstaller(), carteSauvegarde(), E.reglages.guide ? null : guide(), jauge(), secret ? zoneSecret : null, ...enCours.map(x => ecranSerie(x)), enPause() ? zoneJeu : null, creation());
     if (enPause()) dessinerJeu();
   } else blocs.push(...gestion(), ...mesSeries().filter(x => !terminee(x)).map(x => ecranSerie(x)));
   // L'écran est redessiné en entier : on remet le curseur au même endroit.
@@ -1290,6 +1287,20 @@ addEventListener("storage", e => {
   if (BETA){ E.jour = aujourdhui(); E.minute = maintenant(); }
   rendre();
 });
+function noterSauvegarde(){ try { localStorage.setItem("mots-sauvegarde", Date.now()); } catch {} }
+function sauvegarder(){
+  const a = el("a",{href:URL.createObjectURL(new Blob([JSON.stringify({...E, qui:undefined})],{type:"application/json"})), download:`mots-sauvegarde-${new Date().toISOString().slice(0,10)}.json`});
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  noterSauvegarde();
+}
+function carteSauvegarde(){
+  if (!E.series.length) return null;
+  let derniere = 0; try { derniere = Number(localStorage.getItem("mots-sauvegarde")); } catch { return null; }
+  if (!derniere){ noterSauvegarde(); return null; }        // le premier mois commence avec la première série
+  if (Date.now() - derniere < 30*86400000) return null;
+  return carte(el("h2",{textContent:"Sauvegarde du mois"}), note("Enregistrez une copie de vos séries, au cas où vous perdriez cet appareil."),
+    bouton("Sauvegarder mes données", sauvegarder, "p"), bouton("Le mois prochain", noterSauvegarde));
+}
 let demandeInstall = null, aideInstall = false;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); demandeInstall = e; rendre(); });
 addEventListener("appinstalled", () => { demandeInstall = null; try { localStorage.setItem("mots-installer", "non"); } catch {} rendre(); });
