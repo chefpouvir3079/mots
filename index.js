@@ -1383,11 +1383,15 @@ if (AVEC_COMPTES){
       auth.useEmulator("http://127.0.0.1:9099", {disableWarnings:true}); base.useEmulator("127.0.0.1", 8080);
     }
     auth.languageCode = LANGUE;
-    auth.onAuthStateChanged(u => {
-      const session = u?.emailVerified ? u : null;       // adresse non confirmée : pas encore connecté
+    auth.onAuthStateChanged(async u => {
+      // Adresse non confirmée : pas connecté, sauf dispense accordée par le créateur.
+      let ok = !!u?.emailVerified;
+      if (u && !ok) ok = await estDispense(u.uid);
+      if (u && auth.currentUser !== u) return;          // déconnecté entre-temps
+      const session = ok ? u : null;
       const nouveau = session?.uid !== Compte.session?.uid;
       Compte.session = session;
-      if (nouveau){ arreter(); profil = null; Compte.sansProfil = false; invitations = codeRequis = cree = null; Compte.aChanger = false; }
+      if (nouveau){ arreter(); profil = null; Compte.sansProfil = false; invitations = codeRequis = contact = cree = null; Compte.aChanger = false; }
       if (!session){ pret = false; Compte.question = null; }
       if (!!session !== !!sync.compte){ sync.compte = !!session; garderSync(); }
       if (nouveau && session) recevoir(); else rendre();
@@ -1607,7 +1611,7 @@ if (AVEC_COMPTES){
   const net = c => c.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,10);
   const lireCode = () => { try { return localStorage.getItem(CLE_CODE) || ""; } catch { return ""; } };
   const garderCode = c => { try { c ? localStorage.setItem(CLE_CODE, net(c)) : localStorage.removeItem(CLE_CODE); } catch {} };
-  let invitations = null, codeRequis = null;
+  let invitations = null, codeRequis = null, contact = null;
   async function creerProfil(id, code){
     const p = {numero:chiffres(15), role:"utilisateur", ferme:false, age15:true};
     if (!code){ await delai(doc("users", id).set(p)); return p; }
@@ -1657,7 +1661,7 @@ if (AVEC_COMPTES){
   }
   // ----- Comptes créés par le créateur -----
   let cree = null;
-  async function creerCompte(email, role){
+  async function creerCompte(email, role, dispense){
     const lettres = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const mdp = Array.from(crypto.getRandomValues(new Uint32Array(14)), n => lettres[n % lettres.length]).join("");
     // Une seconde connexion à part : la session du créateur ne change pas.
@@ -1672,10 +1676,10 @@ if (AVEC_COMPTES){
     try { ({user} = await second.auth().createUserWithEmailAndPassword(email, mdp)); }
     catch (e){ if (e.code === "auth/email-already-in-use") return dire("Ce compte existe déjà : rien n’a été changé."); throw e; }
     const numero = chiffres(15), lot = base.batch();
-    lot.set(doc("users", user.uid), {numero, role, ferme:false, age15:true, temporaire:true});
+    lot.set(doc("users", user.uid), {numero, role, ferme:false, age15:true, temporaire:true, ...(dispense ? {dispense:true} : {})});
     trace(lot, numero, "cree", "constante", 0);
     try { await lot.commit(); } catch (e){ await user.delete(); throw e; }
-    let envoye = true; try { await user.sendEmailVerification(); } catch { envoye = false; }
+    let envoye = true; if (!dispense) try { await user.sendEmailVerification(); } catch { envoye = false; }
     await second.auth().signOut();
     cree = {email, mdp}; comptes = traces = null; delete brouillon["g-mail"];
     dire(envoye ? "Compte créé." : "Compte créé, mais l’e-mail de confirmation n’est pas parti. Il partira à la première connexion.");
@@ -1683,18 +1687,39 @@ if (AVEC_COMPTES){
   function ouvrirCompte(){
     const [le, email] = saisir("g-mail", "Adresse e-mail", {type:"email", autocomplete:"off"});
     const [lr, role] = liste("g-nouveau", "Rôle", ["utilisateur","analyste","admin","superadmin"].map(r => [r, NOMS_ROLES[r]]));
-    const age = el("input",{id:"g-age", type:"checkbox"});
+    const age = el("input",{id:"g-age", type:"checkbox"}), sans = el("input",{id:"g-sans", type:"checkbox"});
     return carte(el("h2",{textContent:"Créer un compte pour quelqu’un"}), le, email, lr, role,
       el("div",{className:"accord"}, age, el("label",{htmlFor:"g-age", textContent:"Cette personne a 15 ans ou plus et me l’a demandé."})),
+      el("div",{className:"accord"}, sans, el("label",{htmlFor:"g-sans", textContent:"La dispenser de confirmer son e-mail."})),
       bouton("Créer avec un mot de passe temporaire", tenter(async () => {
         const adresse = valeur("g-mail").trim();
         if (!/^\S+@\S+\.\S+$/.test(adresse)) return dire("Écrivez d’abord votre adresse e-mail.");
         if (!age.checked) return dire("Cochez la case sur l’âge.");
-        await creerCompte(adresse, role.value);
+        await creerCompte(adresse, role.value, sans.checked);
       }), "p"),
       ...(cree ? [note("Mot de passe temporaire, affiché une seule fois. Donnez-le à la personne."), brut(el("strong",{textContent:cree.email})),
         brut(el("strong",{id:"g-temp", className:"numero", textContent:cree.mdp})),
         bouton("Effacer de l’écran", () => { cree = null; })] : []));
+  }
+  // Dispense d'e-mail pour une personne déjà inscrite, à partir de son code de dépannage.
+  async function dispenser(){
+    const id = valeur("g-dep");
+    if (!/^[A-Za-z0-9]{20,40}$/.test(id)) return dire("Ce code de dépannage n’est pas valable.");
+    if (!document.getElementById("g-dep-age")?.checked) return dire("Cochez la case sur l’âge.");
+    const ref = doc("users", id), ancien = (await ref.get()).data(), lot = base.batch();
+    const numero = ancien?.numero || chiffres(15);
+    if (ancien) lot.update(ref, {dispense:true});
+    else lot.set(ref, {numero, role:"utilisateur", ferme:false, age15:true, dispense:true});
+    trace(lot, numero, "dispense", "constante", 0);
+    await lot.commit();
+    comptes = traces = null; delete brouillon["g-dep"];
+    dire("C’est fait : la personne peut se connecter sans confirmer son e-mail.");
+  }
+  function carteDispense(){
+    const [l, code] = saisir("g-dep", "Code de dépannage de la personne", {type:"text", autocomplete:"off", maxLength:40});
+    return carte(el("h2",{textContent:"E-mail non reçu"}), note("La personne voit ce code après avoir essayé de se connecter."), l, code,
+      el("div",{className:"accord"}, el("input",{id:"g-dep-age", type:"checkbox"}), el("label",{htmlFor:"g-dep-age", textContent:"Je connais cette personne et elle a 15 ans ou plus."})),
+      bouton("La dispenser de confirmer son e-mail", tenter(dispenser), "p"));
   }
   function nouveauMotDePasse(){
     const [l, mdp] = champ("neuf","password","Nouveau mot de passe (10 caractères minimum)","new-password");
@@ -1717,12 +1742,36 @@ if (AVEC_COMPTES){
     const {user} = await auth.createUserWithEmailAndPassword(email, mdp);
     message = "Ouvrez le lien reçu par e-mail pour confirmer.";
     try { await user.sendEmailVerification(); } catch { message = "Compte créé, mais l’e-mail n’est pas parti. Connectez-vous pour le recevoir."; }
+    Compte.depannage = user.uid; await lireContact();
     await auth.signOut();
     delete Compte.saisie; Compte.mode = "";
   }
+  async function estDispense(id){
+    try { return (await delai(doc("users", id).get())).data()?.dispense === true; }
+    catch { return !!sync.compte && sync.qui === id; }      // hors ligne : on garde le compte déjà ouvert ici
+  }
+  // Adresse de dernier recours : saisie par le créateur, lisible seulement après une inscription, jamais écrite dans le site.
+  async function lireContact(){
+    try { Compte.contact = (await delai(doc("reglages", "contact").get())).data()?.mail || ""; } catch { Compte.contact = ""; }
+  }
+  const lienContact = () => `mailto:${encodeURIComponent(Compte.contact).replace("%40","@")}?subject=${encodeURIComponent("Mots : e-mail de confirmation non reçu")}&body=${encodeURIComponent("Code de dépannage : " + Compte.depannage)}`;
+  function reglageContact(){
+    if (contact === null) doc("reglages", "contact").get().then(d => { contact = d.data()?.mail || ""; rendre(); }, () => {});
+    const [l, champ] = saisir("g-contact", "Mon adresse pour les demandes de dernier recours (facultatif)", {type:"email", autocomplete:"off", placeholder:contact || ""});
+    return carte(el("h2",{textContent:"Dernier recours par e-mail"}),
+      note("Les personnes qui s’inscrivent et ne reçoivent pas leur e-mail peuvent vous écrire. Elles voient alors cette adresse."),
+      ...(contact ? [brut(el("strong",{textContent:contact}))] : []), l, champ,
+      bouton("Enregistrer cette adresse", tenter(async () => {
+        const mail = valeur("g-contact");
+        if (!/^\S+@\S+\.\S+$/.test(mail)) return dire("Écrivez d’abord votre adresse e-mail.");
+        await doc("reglages", "contact").set({mail}); contact = mail; delete brouillon["g-contact"]; dire("C’est fait.");
+      }), "p"),
+      ...(contact ? [bouton("Retirer l’adresse", tenter(async () => { await doc("reglages", "contact").set({mail:""}); contact = ""; dire("C’est fait."); }))] : []));
+  }
   async function connecter(email, mdp){
     const {user} = await auth.signInWithEmailAndPassword(email, mdp);
-    if (user.emailVerified){ Compte.ancien = mdp; delete Compte.saisie; return; }   // en mémoire seulement
+    if (user.emailVerified || await estDispense(user.uid)){ Compte.ancien = mdp; Compte.depannage = ""; delete Compte.saisie; return; }   // en mémoire seulement
+    Compte.depannage = user.uid; await lireContact();
     message = "Confirmez d’abord votre adresse : un nouveau lien vient d’être envoyé.";
     try { await user.sendEmailVerification(); } catch { message = "Confirmez d’abord votre adresse avec le lien reçu par e-mail."; }
     await auth.signOut();
@@ -1816,6 +1865,14 @@ if (AVEC_COMPTES){
         inscription ? el("div",{className:"accord"}, accord, el("label",{htmlFor:"accord", textContent:"J’accepte la politique de confidentialité."})) : "",
         el("button",{className:"p", textContent: inscription ? "Créer mon compte" : "Se connecter"})),
       bouton(inscription ? "J’ai déjà un compte" : "Créer un compte", () => Compte.mode = inscription ? "" : "inscription"),
+      inscription ? "" : bouton("Renvoyer l’e-mail de confirmation", () => {
+        if (!email.value || !mdp.value){ message = "Écrivez d’abord votre adresse et votre mot de passe."; return; }
+        lancer(() => connecter(email.value.trim(), mdp.value));
+      }),
+      ...(Compte.depannage ? [note("E-mail non reçu ? Envoyez ce code au créateur, il peut vous dispenser de la confirmation :"),
+        brut(el("strong",{id:"g-moncode", className:"numero", textContent:Compte.depannage})),
+        el("button",{type:"button", textContent:"Copier", onclick:() => navigator.clipboard?.writeText(Compte.depannage).then(() => { message = "Code copié."; rendre(); }, () => {})}),
+        ...(Compte.contact ? [el("a",{href:lienContact(), id:"g-ecrire", textContent:"Dernier recours : écrire au créateur"})] : [])] : []),
       inscription ? "" : bouton("Mot de passe oublié", () => {
         if (!email.value){ message = "Écrivez d’abord votre adresse e-mail."; return; }
         lancer(async () => { await auth.sendPasswordResetEmail(email.value.trim()); message = "Si un compte existe, un lien vient d’être envoyé."; });
@@ -1825,7 +1882,7 @@ if (AVEC_COMPTES){
   const CHEFS = ["admin","superadmin","createur"], HAUTS = ["superadmin","createur"];
   const NOMS_ROLES = {utilisateur:"Utilisateur", analyste:"Analyste", admin:"Administrateur", superadmin:"Super administrateur", createur:"Créateur"};
   const GENRES = {constante:"Série continue", hebdo:"Série hebdomadaire"};
-  const ACTIONS = {duree:"jour réglé", raz:"série réinitialisée", sup:"série supprimée", fermer:"compte clôturé", rouvrir:"compte rouvert", role:"rôle changé", cree:"compte créé", mots:"mots imposés"};
+  const ACTIONS = {duree:"jour réglé", raz:"série réinitialisée", sup:"série supprimée", fermer:"compte clôturé", rouvrir:"compte rouvert", role:"rôle changé", cree:"compte créé", mots:"mots imposés", dispense:"dispense d’e-mail"};
   let lien = null, ecoutes = [], suivies = null, comptes = null, traces = null, partageEnvoye = "", ordresEnCours = false;
   const dire = t => { message = t; rendre(); };
   const saisir = (id, titre, props={}) => [el("label",{htmlFor:id, textContent:titre}), retenir(el("input",{id, ...props}), id)];
@@ -2049,7 +2106,7 @@ if (AVEC_COMPTES){
         el("div",{className:"accord"}, retenir(el("input",{id:"g-remplacer", type:"checkbox"}), "g-remplacer"), el("label",{htmlFor:"g-remplacer", textContent:"Remplacer la série en cours (elle sera effacée)"})),
         bouton("Imposer ces mots", tenter(() => agir("mots")), "p"), note("Sans cette case, les mots attendent la fin de la série en cours."), reglageCode());
     }
-    const blocs = Compte.role === "createur" ? [c, ouvrirCompte()] : [c];
+    const blocs = Compte.role === "createur" ? [c, ouvrirCompte(), carteDispense(), reglageContact()] : [c];
     if (haut){
       if (!comptes){ chargerListes().catch(() => { comptes = []; traces = []; dire("Chargement impossible. Vérifiez votre connexion."); }); blocs.push(note("Chargement…")); }
       else blocs.push(
